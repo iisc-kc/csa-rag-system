@@ -1,0 +1,101 @@
+project:
+  name: CSA News RAG System
+  version: 1.0.0
+  description: Retrieval Augmented Generation system for IISc CSA News
+
+data:
+  raw_path: ./data/raw
+  processed_path: ./data/processed
+  
+extraction:
+  chunk_strategy: news-item  # news-item or hybrid
+  overlapping_chunks: true
+  overlap_percentage: 0.2
+  
+embeddings:
+  model_name: BAAI/bge-m3  # Best multilingual model, 1024d, optimized for retrieval on GPU
+  embedding_dimension: 1024
+  batch_size: 64  # Higher batch size for H200 GPU
+  use_openai: false  # Set to true for OpenAI embeddings (text-embedding-3-large recommended)
+  openai_model: text-embedding-3-large
+  # Alternative models: BAAI/bge-large-en-v1.5, Alibaba-NLP/gte-Qwen2-7B-instruct (7B, best quality)
+
+vector_database:
+  type: chromadb  # chromadb, faiss, pinecone
+  path: ./data/vector_db
+  collection_name: csa_news
+  similarity_metric: cosine
+
+retrieval:
+  method: hybrid  # dense, sparse, hybrid
+  top_k: 30  # Higher for better recall with GPU
+  reranker_enabled: true  # Using better reranker for H200
+  reranker_model: BAAI/bge-reranker-v2-m3  # Much better reranker for GPU
+  rerank_top_k: 10  # Final number of results after reranking
+  
+  # Hybrid retrieval weights
+  dense_weight: 0.3
+  sparse_weight: 0.7
+  
+  # Metadata filtering
+  enable_metadata_filter: true
+  temporal_filter: true
+
+query_enhancement:
+  enabled: true
+  expand_queries: true
+  temporal_understanding: true
+  multi_query: true  # Generate multiple query variations
+  query_rewrite: true  # Rewrite queries for better retrieval
+  max_query_variations: 3
+  
+entity_extraction:
+  enabled: true
+  model: en_core_web_sm
+  extract_people: true
+  extract_awards: true
+  extract_organizations: true
+
+llm:
+  provider: openai  # openai, ollama, anthropic
+  model: gpt-4o-mini  # More cost-effective, still high quality
+  temperature: 0.3  # Lower for more focused responses
+  max_tokens: 1500
+  top_p: 0.9
+  # For Ollama local models:
+  ollama_model: llama3.1  # or mistral, mixtral
+  ollama_base_url: http://localhost:11434
+
+# Answer generation with LLMs (NEW)
+generation:
+  enabled: true
+  model_name: mistralai/Mistral-7B-Instruct-v0.3  # No gated access needed, works immediately
+  # Alternative models:
+  #   - meta-llama/Llama-3.1-8B-Instruct (requires HF approval: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct)
+  #   - meta-llama/Llama-3.1-70B-Instruct (higher quality, needs more VRAM)
+  #   - microsoft/Phi-3-mini-4k-instruct (smallest, for CPU)
+  #   - gpt-4-turbo (via OpenAI API, best quality)
+  temperature: 0.3  # 0.0-1.0, lower = more deterministic
+  max_new_tokens: 512
+  device: auto  # auto, cuda, cpu
+  include_citations: true  # Include [1], [2] citations in answers
+  fallback_to_retrieval: true  # Show raw results if generation fails
+  
+context_window:
+  max_context_length: 4096
+  prioritize_by: relevance  # relevance, recency, diversity
+  diversify_results: true
+
+evaluation:
+  track_metrics: true
+  metrics:
+    - retrieval_accuracy
+    - answer_correctness
+    - source_attribution
+    - latency
+  user_feedback_enabled: true
+
+logging:
+  level: INFO
+  format: json
+  file: ./logs/rag_system.log
